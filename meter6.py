@@ -16,7 +16,8 @@ def active():
     return route_for(db.stat().st_mtime_ns,wal.stat().st_mtime_ns if wal.exists() else 0)
 @lru_cache(1)
 def route_for(modified,wal_time):
-    route=(setting('desktop-last-route-v1') or {}).get('route','')
+    state=setting('desktop-last-route-v1') or {}
+    route=state if isinstance(state,str) else state.get('route','')
     m=re.match(r'^/local/([^/?#]+)',route)
     if m:
         key=unquote(m[1])
@@ -61,6 +62,55 @@ def read():
     return key, d+row[1:] if d else None
 def label(data):
     return f'{100*data[0]/data[1]:.1f}%' if data else '—'
+@lru_cache(1)
+def catalog(stamp):
+    models=json.loads((home/'models_cache.json').read_bytes())['models']
+    return {x['slug']:(x.get('max_context_window'),x.get('effective_context_window_percent'),x.get('context_window')) for x in models}
+def ceiling(model):
+    try:
+        raw,pct,_=catalog((home/'models_cache.json').stat().st_mtime_ns)[model]
+        if isinstance(raw,int) and raw>0 and 0<pct<=100:return raw,int(raw*pct//100)
+    except (OSError,KeyError,ValueError,TypeError):pass
+    return None,None
+def steps(model):
+    if not ceiling(model)[0]:return {}
+    top,pct,base=catalog((home/'models_cache.json').stat().st_mtime_ns)[model]
+    if not isinstance(base,int) or not 0<base<=top:return {}
+    unit=10**max(0,len(str(max(1,(top-base)//6)))-1)
+    levels=[base]+[round((base+(top-base)*i/6)/unit)*unit for i in range(1,6)]+[top]
+    return {n:int(n*pct//100) for n in levels if base<=n<=top}
+def apply_window(model,target):
+    import tomllib, tempfile
+    path=home/'config.toml'
+    raw=path.read_bytes()
+    old=tomllib.loads(raw.decode('utf-8-sig'))
+    maximum,_=ceiling(model)
+    if not maximum or old.get('model')!=model:
+        raise ValueError('当前模型与默认模型不一致，未修改配置。')
+    if target not in steps(model):raise ValueError('档位已变化，请重新打开设置。')
+    if old.get('model_context_window')==target:
+        return '已是所选档位。请在新会话核对生效值。'
+    text=raw.decode('utf-8-sig')
+    line=f'model_context_window = {target}'
+    if 'model_context_window' in old:
+        text,n=re.subn(r'(?m)^([ \t]*model_context_window[ \t]*=[ \t]*)[0-9_]+',lambda m:m[1]+str(target),text,count=1)
+        if not n:raise ValueError('无法安全更新该配置格式。')
+    else:
+        text=line+('\r\n' if '\r\n' in text else '\n')+text
+    if tomllib.loads(text)!=dict(old,model_context_window=target):raise ValueError('配置校验失败。')
+    new=text.encode('utf-8-sig' if raw.startswith(b'\xef\xbb\xbf') else 'utf8')
+    if path.is_symlink():raise ValueError('请直接编辑链接指向的配置。')
+    backup=home/('config.before-context-'+datetime.now().strftime('%Y%m%d-%H%M%S-%f')+'.toml')
+    with backup.open('xb') as f:f.write(raw)
+    with tempfile.NamedTemporaryFile(dir=home,delete=False) as f:
+        temp=Path(f.name)
+        f.write(new)
+    try:
+        if path.read_bytes()!=raw:raise ValueError('配置已变化，请重试。')
+        temp.replace(path)
+    finally:temp.unlink(missing_ok=True)
+    return '已备份并更新默认窗口。请在新会话核对生效值。'
+
 def host():
     u=ct.windll.user32
     return u.FindWindowW('Chrome_WidgetWin_1','ChatGPT')
@@ -131,11 +181,11 @@ def run():
     config=pos.with_name('limits.json')
     try:limits=json.loads(config.read_text())
     except Exception:limits={}
-    current=[None,None]
+    current=[None,None,None]
     dialog=None
     def configure(reset=False):
         nonlocal previous,dialog
-        key,actual=current
+        key,actual,model=current
         if not key:return
         if dialog and dialog.winfo_exists():dialog.destroy()
         def save(value):
@@ -157,11 +207,29 @@ def run():
             w.pack(anchor='w',padx=18,pady=5)
             return w
         line(f'当前对话上限   {actual:,} Token','#62e1c2',12)
-        line('选择悬浮窗统计总量')
+        raw,peak=ceiling(model)
+        import tomllib
+        from tkinter import messagebox
+        try:
+            cfg=tomllib.loads((home/'config.toml').read_text(encoding='utf-8-sig'))
+            levels=steps(model) if cfg.get('model')==model else {}
+        except (OSError,ValueError,KeyError):cfg={};levels={}
+        if peak:line(f'模型最大窗口  {raw:,}  ·  预计可用  {peak:,}')
+        else:line('未找到模型上限，按当前记录统计')
+        chosen=cfg.get('model_context_window')
+        line(('全局配置  '+(f'{chosen:,}' if chosen else '模型默认')+'  ·  新会话核对生效值') if levels else '无法匹配默认模型，仅可调整显示')
+        line('选择显示预警或全局窗口')
         opts=[None]+[actual*r//100 for r in (90,80,75,50)]
         names=[f'自动跟随上限  ·  {actual:,}（推荐）']+[f'{n:,}   ·   预留 {r}%' for n,r in zip(opts[1:],(10,20,25,50))]
-        names.append('自定义…')
-        box=ttk.Combobox(win,values=names,state='readonly',width=33,font=('Microsoft YaHei UI',10))
+        names=['仅显示  ·  '+v for v in names]+['仅显示  ·  自定义…']
+        windows=list(levels)
+        for n in windows:
+            mark='（默认值）' if n==windows[0] else '（最高）' if n==raw else ''
+            names.append(f'全局窗口  ·  {n:,}  →  可用约 {levels[n]:,}'+mark)
+        def target():
+            i=box.current()-len(opts)-1
+            return windows[i] if i>=0 else None
+        box=ttk.Combobox(win,values=names,state='readonly',width=43,height=14,font=('Microsoft YaHei UI',10))
         box.pack(padx=20,pady=4,fill='x')
         old=limits.get(key)
         box.current(opts.index(old) if old in opts else len(opts))
@@ -174,6 +242,11 @@ def run():
             entry.configure(state='normal')
             if not custom:
                 entry.delete(0,'end')
+                if target():
+                    entry.insert(0,f'预计有效容量  {levels[target()]:,} Token')
+                    entry.configure(state='readonly')
+                    hint.configure(text='调整全局配置，写入前自动备份。',fg='#ffca70')
+                    return
                 entry.insert(0,f'{opts[box.current()] or actual:,}')
                 entry.configure(state='readonly')
             else:
@@ -181,7 +254,17 @@ def run():
                 entry.selection_range(0,'end')
             hint.configure(text='仅改变显示和预警，模型容量保持不变。',fg='#bed0df')
         def apply(event=None):
-            if current!=[key,actual]:
+            if current!=[key,actual,model]:
+                win.destroy()
+                return
+            if target():
+                n=target()
+                if not messagebox.askyesno('调整全局窗口',f'将 Codex 全局窗口设为 {n:,} Token，预计可用 {levels[n]:,}。\n影响其他会话，保留本对话的显示预警设置。继续吗？',parent=win):return
+                try:result=apply_window(model,n)
+                except (ValueError,OSError) as e:
+                    messagebox.showerror('未完成',str(e),parent=win)
+                    return
+                messagebox.showinfo('窗口配置',result,parent=win)
                 win.destroy()
                 return
             if box.current()==len(opts):
@@ -220,8 +303,10 @@ def run():
         except Exception:
             data=None
             detail='暂时无法读取本地记录'
-        current[:]=[key,data[1] if data else None]
-        menu.entryconfigure(6,state='normal' if data else 'disabled',label=f'设置上下文总量…   上限 {data[1]:,}' if data else '等待容量数据…')
+        current[:]=[key,data[1] if data else None,data[4] if data else None]
+        raw,peak=ceiling(current[2]) if data else (None,None)
+        if peak:detail+=f'   ·   预计最高 {peak:,}'
+        menu.entryconfigure(6,state='normal' if data else 'disabled',label=(f'设置上下文总量…   当前 {data[1]:,}'+('  ✓ 已达上限' if peak and data[1]>=peak else '')) if data else '等待容量数据…')
         if key and (key not in history or time.monotonic()>=nextscan) and (not worker or not worker.is_alive()):
             nextscan=time.monotonic()+6
             worker=threading.Thread(target=scan,args=(key,),daemon=True)

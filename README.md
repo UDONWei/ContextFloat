@@ -1,6 +1,6 @@
 # ContextFloat | Codex 上下文用量悬浮窗
 
-在 Windows 版 ChatGPT 中使用 Codex 时，随时查看当前对话的 Token 用量、上下文容量、剩余量和压缩次数。切换本地对话时自动跟随，无需 API Key。
+在 Windows 版 ChatGPT 中使用 Codex 时，随时查看当前对话的 Token 用量、上下文容量、剩余量和压缩次数，按档位调整上下文窗口。切换本地对话时自动跟随，无需 API Key。
 
 **[下载 Windows x64 安装包](https://github.com/UDONWei/ContextFloat/releases/latest/download/ContextFloat-Setup-x64.exe)** · [English](#english) · [构建指南](#从源码构建)
 
@@ -22,13 +22,33 @@
 | 输入缓存占比 | cached_input_tokens 除以 input_tokens。已缓存的输入仍占上下文空间 |
 | 更新时间 | 最近一条用量事件的本地时间。生成中可能滞后，压缩后要等下一次调用更新 |
 
-右键选择“设置上下文总量”。默认自动跟随上限。想提前收到提醒，可从下拉框选择预留 10%、20%、25% 或 50%，也可自定义正整数。例如上限 258,400，预留 20% 后按 206,720 计算。选择时按当前上限换算成固定值并按会话保存。模型上限下降时显示值受新上限限制。此设置仅改变显示和预警，不修改模型、账户额度或自动压缩策略。
+## 设置上下文窗口
+
+右键打开 **设置上下文总量**。先看顶部“当前对话上限”，再按用途选档。已经打开的对话可能沿用旧容量。
+
+| 你想做什么 | 下拉选项 | 影响范围 |
+| --- | --- | --- |
+| 查看当前实际用量 | 仅显示 · 自动跟随上限 | 当前对话的悬浮窗 |
+| 提前预警 | 仅显示 · 预留 10%、20%、25%、50% 或自定义 | 按当前上限换算为固定值，保存在本机 |
+| 逐步提高或降低模型窗口 | 全局窗口 · 选定档位并确认 | 修改 Codex 用户配置，可能影响其他会话 |
+
+例如，某模型默认窗口 272,000，最大窗口 872,000，有效比例 95%。如果想先试中档，可选择 500,000，预计可用 475,000 Token。下表仅为示例，实际档位取决于本机模型目录。
+
+| 窗口 Token | 272,000 | 400,000 | 500,000 | 600,000 | 700,000 | 800,000 | 872,000 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 预计可用 | 258,400 | 380,000 | 475,000 | 570,000 | 665,000 | 760,000 | 828,400 |
+
+**生效与回退** · 全局选项从 models_cache.json 读取当前模型的默认值、最大值和有效比例。只有当前模型匹配 config.toml 中的默认模型且能解析容量时才提供。确认后程序先在用户目录的 .codex 文件夹保存 config.before-context-时间戳.toml，再写入 model_context_window。请在新对话完成一次调用后核对报告值。若仍未变化，可重启客户端再检查。实际可用量受客户端和服务端限制。
+
+选择“全局窗口”中的默认值可以回到模型默认档位。要精确恢复之前的配置，请对照备份还原这一项，保留其他后续修改。菜单中的“恢复自动容量”只取消当前对话的显示阈值。若已设置显示预警，调高全局窗口后仍保留原预警值。
+
+**升级** · 运行新版安装包覆盖旧版即可。窗口位置和预警设置会保留。安装、升级和卸载都不会改变 Codex 全局窗口。备份可能含私人配置，请勿公开上传。
 
 ## 兼容性与隐私
 
 独立社区工具，与 OpenAI 无隶属关系。适用于 Windows x64，需有标题为 ChatGPT 的桌面主窗口和本地 Codex 记录。浏览器、手机及普通云端聊天不在支持范围。多窗口情况下按最后记录的本地路由识别，可能与前台标签不同。
 
-程序只读访问当前用户 .codex 下的 .codex-global-state.sqlite、state_5.sqlite、thread_history_1.sqlite 和会话 JSONL，用于解析路由、模型、用量和压缩次数。程序不上传聊天内容，不调用模型。提交问题时请勿附上数据库、日志原文或会话 ID。
+仅在确认调整全局档位时写入 Codex 配置和备份。日常监测只读访问当前用户 .codex 下的 .codex-global-state.sqlite、state_5.sqlite、thread_history_1.sqlite 和会话 JSONL，用于解析路由、模型、用量和压缩次数。程序不上传聊天内容，不调用模型。提交问题时请勿附上数据库、日志原文或会话 ID。
 
 - 显示横线时，确认当前是本地对话，等一次调用结束。历史索引建立期间压缩次数可能稍晚出现。
 - 无窗口时，确认 ChatGPT 主窗口已打开且未最小化，再启动悬浮窗。客户端更新可能改变窗口标题、路径和数据库格式。
@@ -53,4 +73,4 @@ python meter6.py
 
 Open a local Codex chat, run the installer and drag the widget into position. Right-click for details and per-chat display limits. Double-click to quit. Minimize ChatGPT to hide the overlay. After restarting ChatGPT, launch ContextFloat from its desktop shortcut. Uninstall from Windows Settings.
 
-Usage comes from the latest local model call and may lag during generation. The dropdown changes the display threshold only. Local database formats can change. Browser chats and mobile devices are unsupported. No chat data is uploaded by this utility. The installer is unsigned. Verify the release checksum before running it.
+Usage comes from the latest local model call and may lag during generation. Choose 仅显示 for per-chat display thresholds or 全局窗口 for a global Codex window size. Global changes require a matching default model, confirmation and a local config.toml backup. The effective capacity is an estimate until a new chat reports usage. Uninstalling does not revert the global setting. Local database formats can change. Browser chats and mobile devices are unsupported. No chat data is uploaded by this utility. The installer is unsigned. Verify the release checksum before running it.

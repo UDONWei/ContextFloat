@@ -6,7 +6,7 @@ using System.Diagnostics;
 using System.Reflection;
 using Microsoft.Win32;
 using System.Threading;
-[assembly:AssemblyVersion("1.0.0.0")]
+[assembly:AssemblyVersion("1.1.0.0")]
 [assembly:AssemblyProduct("ContextFloat")]
 class Setup {
  static string self=Assembly.GetExecutingAssembly().Location;
@@ -66,7 +66,7 @@ class Setup {
    dynamic shortcut=shell.CreateShortcut(link);
    shortcut.TargetPath=exe;shortcut.WorkingDirectory=dir;shortcut.Save();
    using(var r=Registry.CurrentUser.CreateSubKey(key)){
-    r.SetValue("DisplayName",id);r.SetValue("DisplayVersion","1.0.0");
+    r.SetValue("DisplayName",id);r.SetValue("DisplayVersion","1.1.0");
     r.SetValue("DisplayIcon",exe);r.SetValue("UninstallString","\""+copy+"\""+(test?" /test":""));
    }
    if(test){var p=Process.Start(exe,"--check");if(!p.WaitForExit(15000))return 3;return p.ExitCode;}
