@@ -7,9 +7,23 @@
 ## 快速开始
 
 1. 打开 Windows 版 ChatGPT，进入本地 Codex 对话，等待模型完成一次调用。
-2. 双击安装包。程序安装到 %LOCALAPPDATA%\Programs\ContextFloat，创建桌面快捷方式并尝试启动。无需单独安装 Python。安装包未做代码签名，请核对发布页的 SHA-256。
-3. 拖动悬浮窗调整位置。右键查看调用详情或设置总量，双击退出。主窗口最小化时悬浮窗隐藏，恢复时重新显示。关闭主窗口约 3 秒后悬浮窗退出，下次打开 ChatGPT 后双击桌面快捷方式启动。
+2. 双击安装包。程序安装到 %LOCALAPPDATA%\Programs\ContextFloat，创建桌面快捷方式。首次安装时选择是否随 ChatGPT 启动。无需单独安装 Python。安装包未做代码签名，请核对发布页的 SHA-256。
+3. 拖动悬浮窗调整位置。右键查看调用详情或设置总量，双击退出。主窗口最小化时悬浮窗隐藏，恢复时重新显示。关闭主窗口约 3 秒后悬浮窗退出。
 4. 在 Windows 设置的“已安装的应用”中选择 ContextFloat 卸载。位置和各会话自定义容量保留在安装目录的 position.json 和 limits.json，按需自行删除。
+
+## 随 ChatGPT 启动
+
+右键悬浮窗，点击 **随 ChatGPT 启动** 切换。前面的勾表示已开启。这个选项控制悬浮窗，不会替你打开 ChatGPT。
+
+| 选择 | 行为 |
+| --- | --- |
+| 开启 | 立即启动本地监听程序。以后登录 Windows 时，当前用户的启动文件夹会启动 FollowChatGPT.exe。它每秒检查一次 ChatGPT 主窗口，窗口出现时启动悬浮窗。 |
+| 关闭 | 移除联动快捷方式，监听程序约一秒内退出。当前悬浮窗继续运行。以后先打开 ChatGPT，再双击桌面的 ContextFloat。 |
+| 仅本次退出 | 双击悬浮窗或右键退出，不改开关。开启联动时，下次重新打开 ChatGPT 主窗口会再次出现。 |
+
+**升级与卸载** · 运行新安装包覆盖旧版，保留开关状态。未设置过联动的旧版本会在升级时询问。卸载会停止监听并删除本程序创建的启动项。监听程序只检查窗口及自身启动项，不读取聊天记录。
+
+**排查** · 如果 Windows 已禁用启动项，请在任务管理器的“启动应用”中检查 ContextFloat。桌面快捷方式始终可用于手动启动。开关变灰时，确认安装目录中存在 FollowChatGPT.exe，必要时重新安装。
 
 ## 如何读数
 
@@ -65,12 +79,12 @@ python meter6.py
 ./build.ps1
 ~~~
 
-安装程序源码见 Setup.cs，构建输出为 ContextFloat-Setup-x64.exe。打包使用 PyInstaller，包含 Python、Tcl/Tk 和 SQLite。
+安装程序源码见 Setup.cs，联动程序见 FollowChatGPT.cs。仅运行 Python 脚本时需将编译好的 FollowChatGPT.exe 放在脚本旁，并使用提供 pythonw.exe 的 Python 环境才能开启联动，构建输出为 ContextFloat-Setup-x64.exe。打包使用 PyInstaller，包含 Python、Tcl/Tk 和 SQLite。
 
 ## English
 
 **ContextFloat is a local Windows x64 token usage monitor for Codex in ChatGPT Desktop.** The always-on-top overlay shows estimated context window usage, remaining tokens, model, reasoning effort and compaction count. It follows the last recorded local chat. No API key is required.
 
-Open a local Codex chat, run the installer and drag the widget into position. Right-click for details and per-chat display limits. Double-click to quit. Minimize ChatGPT to hide the overlay. After restarting ChatGPT, launch ContextFloat from its desktop shortcut. Uninstall from Windows Settings.
+Open a local Codex chat, run the installer and drag the widget into position. Right-click for details and per-chat display limits. Double-click to quit. Minimize ChatGPT to hide the overlay. Choose automatic startup during installation, or toggle 随 ChatGPT 启动 from the right-click menu. When checked, a local watcher runs at Windows sign-in and starts the widget when the ChatGPT window appears. It never starts ChatGPT itself. Uncheck to remove the startup shortcut and stop the watcher. You can still launch the widget from the desktop shortcut. Uninstall from Windows Settings.
 
 Usage comes from the latest local model call and may lag during generation. Choose 仅显示 for per-chat display thresholds or 全局窗口 for a global Codex window size. Global changes require a matching default model, confirmation and a local config.toml backup. The effective capacity is an estimate until a new chat reports usage. Uninstalling does not revert the global setting. Local database formats can change. Browser chats and mobile devices are unsupported. No chat data is uploaded by this utility. The installer is unsigned. Verify the release checksum before running it.

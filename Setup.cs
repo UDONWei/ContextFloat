@@ -6,14 +6,20 @@ using System.Diagnostics;
 using System.Reflection;
 using Microsoft.Win32;
 using System.Threading;
-[assembly:AssemblyVersion("1.1.0.0")]
+[assembly:AssemblyVersion("1.2.0.0")]
 [assembly:AssemblyProduct("ContextFloat")]
 class Setup {
  static string self=Assembly.GetExecutingAssembly().Location;
  static string name="ContextFloat";
  static string dir,exe,key,link,copy;
  static bool test;
- static void Stop(){
+ static int Option(string arg){
+  using(var p=Process.Start(Path.Combine(dir,"FollowChatGPT.exe"),arg)){
+   if(!p.WaitForExit(6000)||p.ExitCode>1)throw new Exception("无法更新联动启动项");
+   return p.ExitCode;
+  }
+ }
+ static void Stop(string name,string exe){
   foreach(var p in Process.GetProcessesByName(name)){
    try{
     if(!String.Equals(p.MainModule.FileName,exe,StringComparison.OrdinalIgnoreCase))continue;
@@ -39,9 +45,17 @@ class Setup {
     Process.Start(temp,"/remove"+(test?" /test":""));
     return 0;
    }
-   Stop();
+   string watcher=Path.Combine(dir,"FollowChatGPT.exe");
+   string startup=Path.Combine(test?dir:Environment.GetFolderPath(Environment.SpecialFolder.Startup),"ContextFloat - Follow ChatGPT.lnk");
+   bool enabled=File.Exists(startup);
+   if(!remove && !File.Exists(watcher) && !enabled && !test)
+    enabled=MessageBox.Show("随 ChatGPT 启动悬浮窗吗？\n开启后，登录 Windows 时启动后台监听程序。可随时在悬浮窗右键菜单中关闭。","ContextFloat",MessageBoxButtons.YesNo,MessageBoxIcon.Question)==DialogResult.Yes;
+   if(test && Array.IndexOf(args,"/enable")>=0)enabled=true;
+   Stop("FollowChatGPT",watcher);
+   Stop(name,exe);
    using(var z=new ZipArchive(Assembly.GetExecutingAssembly().GetManifestResourceStream("payload"),ZipArchiveMode.Read)){
     if(remove){
+     if(File.Exists(watcher))Option("/disable");
      Thread.Sleep(500);
      foreach(var e in z.Entries)if(e.Name!="")File.Delete(Path.Combine(dir,e.FullName));
      File.Delete(link);File.Delete(copy);
@@ -66,12 +80,13 @@ class Setup {
    dynamic shortcut=shell.CreateShortcut(link);
    shortcut.TargetPath=exe;shortcut.WorkingDirectory=dir;shortcut.Save();
    using(var r=Registry.CurrentUser.CreateSubKey(key)){
-    r.SetValue("DisplayName",id);r.SetValue("DisplayVersion","1.1.0");
+    r.SetValue("DisplayName",id);r.SetValue("DisplayVersion","1.2.0");
     r.SetValue("DisplayIcon",exe);r.SetValue("UninstallString","\""+copy+"\""+(test?" /test":""));
    }
+   if(enabled && Option("/enable")!=0)throw new Exception("无法创建联动启动项");
    if(test){var p=Process.Start(exe,"--check");if(!p.WaitForExit(15000))return 3;return p.ExitCode;}
-   Process.Start(exe);
-   MessageBox.Show("安装完成，已创建桌面快捷方式。\n请先打开 ChatGPT，再启动 ContextFloat。","ContextFloat");
+   if(enabled)Process.Start(watcher);else Process.Start(exe);
+   MessageBox.Show(enabled?"安装完成，已开启随 ChatGPT 启动。":"安装完成。打开 ChatGPT 后可用桌面快捷方式启动悬浮窗。","ContextFloat");
    return 0;
   }catch(Exception e){if(test)Console.Error.WriteLine(e.Message);else MessageBox.Show(e.Message,"ContextFloat");return 1;}
  }

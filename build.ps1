@@ -5,6 +5,8 @@ if(!$Reuse){
  & $Python -m PyInstaller --noconfirm --windowed --onedir --name ContextFloat --exclude-module numpy --exclude-module matplotlib --exclude-module PIL meter6.py
  if($LASTEXITCODE){throw 'PyInstaller failed'}
 }
+& "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /target:winexe /platform:x64 /out:dist/ContextFloat/FollowChatGPT.exe FollowChatGPT.cs
+if($LASTEXITCODE){throw 'Launcher build failed'}
 $prefix=& $Python -c "import sys;print(sys.base_prefix)"
 Copy-Item "$prefix/LICENSE.txt" dist/ContextFloat/Python-LICENSE.txt
 Copy-Item README.md dist/ContextFloat/README.md

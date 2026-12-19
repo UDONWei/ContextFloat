@@ -1,3 +1,14 @@
+# ContextFloat 1.2.0 · 可选的 ChatGPT 联动启动
+
+[下载 Windows x64 安装包](https://github.com/UDONWei/ContextFloat/releases/download/v1.2.0/ContextFloat-Setup-x64.exe) · [使用说明 / Guide](https://github.com/UDONWei/ContextFloat#readme)
+
+- 首次安装或从没有启动偏好的旧版升级时，可选择是否随 ChatGPT 启动。右键悬浮窗可随时切换。
+- 开启后，登录 Windows 时启动本地监听程序，ChatGPT 主窗口出现时启动悬浮窗。关闭开关会移除启动项并停止监听，当前悬浮窗仍可使用。
+- 修复 ChatGPT 有多个同名窗口时悬浮窗可能跟到隐藏窗口的问题。
+- 覆盖升级保留开关状态，卸载时清理联动启动项。安装包未签名，请核对 SHA256SUMS.txt。
+
+**Optional auto-start** · Choose during setup or toggle “随 ChatGPT 启动” in the right-click menu. The local watcher starts at Windows sign-in and launches the overlay when ChatGPT appears. Turning it off removes the startup shortcut. Upgrades preserve the choice.
+
 # ContextFloat 1.1.0 · 分档调整上下文窗口
 
 [下载 Windows x64 安装包](https://github.com/UDONWei/ContextFloat/releases/download/v1.1.0/ContextFloat-Setup-x64.exe) · [使用说明 / Guide](https://github.com/UDONWei/ContextFloat#readme)

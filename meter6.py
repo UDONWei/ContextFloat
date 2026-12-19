@@ -113,7 +113,12 @@ def apply_window(model,target):
 
 def host():
     u=ct.windll.user32
-    return u.FindWindowW('Chrome_WidgetWin_1','ChatGPT')
+    h=fallback=0
+    while True:
+        h=u.FindWindowExW(0,h,'Chrome_WidgetWin_1','ChatGPT')
+        if not h:return fallback
+        if shown(h):return h
+        if u.IsWindowVisible(h):fallback=h
 def shown(h):
     u=ct.windll.user32
     return bool(h and u.IsWindowVisible(h) and not u.IsIconic(h))
@@ -134,7 +139,8 @@ def run():
     import tkinter as tk
     u=ct.windll.user32
     kernel=ct.windll.kernel32
-    kernel.CreateMutexW(None,False,'Local\\CodexContextFloat.Single')
+    isolated=Path(sys.executable).parent.name=='ContextFloat-InstallTest'
+    kernel.CreateMutexW(None,False,'Local\\CodexContextFloat.Single'+('.Test' if isolated else ''))
     if kernel.GetLastError()==183:return
     u.SetProcessDPIAware()
     root=tk.Tk()
@@ -292,6 +298,31 @@ def run():
     menu.add_command(label='设置上下文总量…',command=configure)
     menu.add_command(label='恢复自动容量',command=lambda:configure(True))
     menu.add_separator()
+    import subprocess
+    from tkinter import messagebox
+    helper=pos.with_name('FollowChatGPT.exe')
+    follow=tk.BooleanVar()
+    source=[] if getattr(sys,'frozen',False) else [str(Path(sys.executable).with_name('pythonw.exe')),str(Path(__file__).resolve())]
+    def option(mode):
+        cmd=[str(helper),mode]+(source if mode=='/enable' else [])
+        return subprocess.run(cmd,creationflags=subprocess.CREATE_NO_WINDOW,timeout=5).returncode
+    def update_option():
+        try:status=option('/status')
+        except (OSError,subprocess.TimeoutExpired):status=2
+        follow.set(status==0)
+        menu.entryconfigure(9,state='normal' if status in (0,1) else 'disabled')
+    def toggle():
+        try:
+            enable=follow.get()
+            if option('/enable' if enable else '/disable')!=0:
+                raise OSError('无法更新当前用户的启动项。')
+            if enable:
+                subprocess.Popen([str(helper),*source],creationflags=subprocess.CREATE_NO_WINDOW)
+        except (OSError,subprocess.TimeoutExpired) as err:
+            update_option()
+            messagebox.showerror('联动启动失败',str(err),parent=root)
+    menu.add_checkbutton(label='随 ChatGPT 启动',variable=follow,command=toggle)
+    menu.configure(postcommand=update_option)
     menu.add_command(label='退出悬浮窗',command=root.destroy)
     previous=None
     def refresh():
