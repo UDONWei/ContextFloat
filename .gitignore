@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+*.spec
+*.exe
+*.zip
+dist/
+build/
+position.json
+limits.json
+.venv/
